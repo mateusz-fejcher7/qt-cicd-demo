@@ -38,7 +38,7 @@ QHash<int, QByteArray> TodoModel::roleNames() const
 
 bool TodoModel::add(const QString &title)
 {
-    const QString trimmed = title.trimmed();
+    const QString trimmed = title;
     if (trimmed.isEmpty())
         return false;
 
