@@ -55,7 +55,7 @@ jobs:
           push: true
           tags: ${{ steps.tag.outputs.ref }}
 
-  # Build the app inside that image
+  # Build the app and the tests inside that image
   build:
     needs: image
     runs-on: ubuntu-24.04
@@ -77,3 +77,56 @@ jobs:
 
       - name: Build
         run: cmake --build build
+
+      # tar keeps the execute bit, an artifact alone would lose it
+      - name: Pack the build folder
+        run: tar -cf build.tar build
+
+      - name: Upload the build folder
+        uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: build.tar
+          retention-days: 1
+
+  # Run the tests on the binaries from "build", in the same image.
+  # Starts only after build is green, so a red "test" always means
+  # a failing test, never a compile error.
+  test:
+    needs: [image, build] # image: to read the image tag from its outputs
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+      checks: write # the test report creates a check run with the results
+    container:
+      image: ${{ needs.image.outputs.ref }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      # The QML test files are read from the source tree, so check out first
+      # (checkout also cleans the folder, it must run before the unpack)
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Download the build folder
+        uses: actions/download-artifact@v8
+        with:
+          name: build
+
+      - name: Unpack the build folder
+        run: tar -xf build.tar
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      # Runs even when Test failed (that is when the report matters most),
+      # but not when the run was cancelled
+      - name: Test report
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          check_name: Test report
+          report_paths: build/junit/*.xml

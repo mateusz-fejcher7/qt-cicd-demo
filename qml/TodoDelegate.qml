@@ -13,11 +13,13 @@ RowLayout {
     signal removed()
 
     CheckBox {
+        objectName: "doneBox"
         checked: root.done
         onToggled: root.toggled()
     }
 
     Label {
+        objectName: "titleLabel"
         Layout.fillWidth: true
         text: root.title
         font.strikeout: root.done
@@ -25,6 +27,7 @@ RowLayout {
     }
 
     Button {
+        objectName: "deleteButton"
         text: qsTr("Delete")
         flat: true
         onClicked: root.removed()
